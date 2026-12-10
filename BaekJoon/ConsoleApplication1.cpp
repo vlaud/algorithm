@@ -1,86 +1,100 @@
 ﻿#include <iostream>
+#include <algorithm>
 #include <vector>
-#include <unordered_map>
+#include <tuple>
+#include <numeric>
 
 using namespace std;
+#define endl '\n'
+using int3 = tuple<int, int, int>;
 
-class Segtree
+int n, q;
+
+class DSU
 {
 public:
-    Segtree(int n) : n(n), lazy(4 * n), sums(4 * n), squaredSums(4 * n) {}
+	DSU(int n)
+	{
+		par.resize(n + 1);
+		iota(begin(par), end(par), 0);
+		size.resize(n + 1, 1);
+	}
 
-    void updateRange(int l, int r)
-    {
-        updateRange(1, 0, n - 1, l, r);
-    }
+	int find(int x)
+	{
+		while (x != par[x])
+		{
+			par[x] = par[par[x]];
+			x = par[x];
+		}
+		return x;
+	}
 
-    int getTreeSqsums()
-    {
-        return squaredSums[1];
-    }
+	void merge(int a, int b)
+	{
+		a = find(a); b = find(b);
+
+		if (a == b) return;
+
+		if (size[a] < size[b]) swap(a, b);
+
+		par[b] = a;
+
+		size[a] += size[b];
+	}
+
+	int getsize(int x)
+	{
+		x = find(x);
+		return size[x];
+	}
 private:
-    const int n;
-    vector<long> lazy, sums, squaredSums;
-
-    void updateRange(int i, int start, int end, int l, int r)
-    {
-        propagate(i, start, end);
-
-        if (end < l || r < start) return;
-
-        if (l <= start && end <= r)
-        {
-            lazy[i] = 1;
-            propagate(i, start, end);
-            return;
-        }
-
-        const int m = start + (end - start) / 2;
-        updateRange(i * 2, start, m, l, r);
-        updateRange(i * 2 + 1, m + 1, end, l, r);
-        sums[i] = sums[i * 2] + sums[i * 2 + 1];
-        squaredSums[i] = squaredSums[i * 2] + squaredSums[i * 2 + 1];
-    }
-
-    void propagate(int i, int l, int r)
-    {
-        if (lazy[i] == 0) return;
-        const int gap = r - l + 1;
-
-        squaredSums[i] += 2 * lazy[i] * sums[i] + lazy[i] * lazy[i] * gap;
-        sums[i] += lazy[i] * gap;
-        if (l != r)
-        {
-            lazy[i * 2] += lazy[i];
-            lazy[i * 2 + 1] += lazy[i];
-        }
-        lazy[i] = 0;
-    }
+	vector<int> par, size;
 };
-class Solution {
-public:
-    int sumCounts(vector<int>& nums) {
-        const int n = nums.size();
-        int res = 0;
-        unordered_map<int, int> mp;
-        Segtree seg(n);
-
-        for (int i = 0; i < n; i++)
-        {
-            const int l = mp.contains(nums[i]) ? mp[nums[i]] + 1 : 0;
-            seg.updateRange(l, i);
-            mp[nums[i]] = i;
-            res = (res + seg.getTreeSqsums());
-        }
-
-        return res;
-    }
-};
-
 int main()
 {
-    Solution sol;
-    vector<int> nums = {1,2,1};
-    sol.sumCounts(nums);
-    return 0;
+	ios::sync_with_stdio(0);
+	cin.tie(0); cout.tie(0);
+
+	cin >> n >> q;
+
+	vector<int3> links, query;
+
+	for (int i = 0; i < n - 1; i++)
+	{
+		int u, v, r;
+		cin >> u >> v >> r;
+		links.emplace_back(r, u, v);
+	}
+
+	for (int i = 0; i < q; i++)
+	{
+		int k, v;
+		cin >> k >> v;
+		query.emplace_back(k, v, i);
+	}
+
+	sort(begin(links), end(links), greater<int3>());
+	sort(begin(query), end(query), greater<int3>());
+	DSU ds(n);
+
+	vector<int> res(q);
+	int idx = 0;
+
+	for (const auto& [k, qv, i] : query)
+	{
+		while (idx < links.size() && get<0>(links[idx]) >= k)
+		{
+			const auto& [r, lu, lv] = links[idx];
+			ds.merge(lu, lv);
+			idx++;
+		}
+		res[i] = ds.getsize(qv) - 1;
+	}
+
+	for (int i = 0; i < q; i++)
+	{
+		cout << res[i] << endl;
+	}
+	return 0;
 }
